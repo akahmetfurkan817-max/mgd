@@ -91,18 +91,32 @@ async function fetchAllFromFirebase(): Promise<Record<string, unknown>> {
   return out;
 }
 
+let cachedBootstrap: Record<string, unknown> | null = null;
+let cachedAt = 0;
+const BOOTSTRAP_TTL_MS = 60_000;
+
 /**
  * Sunucu tarafında (SSR) canlı Firestore verilerini tek seferde çeker.
  * Böylece sayfa yenilendiğinde eski örnek verinin 0.1 saniye görünüp değişmesi (FOUC/flash) tamamen engellenir.
  */
 export async function loadServerSiteCache(): Promise<Record<string, unknown>> {
+  const now = Date.now();
+  if (cachedBootstrap && Object.keys(cachedBootstrap).length > 0 && now - cachedAt < BOOTSTRAP_TTL_MS) {
+    return cachedBootstrap;
+  }
   try {
     const timeout = new Promise<Record<string, unknown>>((resolve) =>
       setTimeout(() => resolve({}), 3500),
     );
-    return await Promise.race([fetchAllFromFirebase(), timeout]);
+    const fresh = await Promise.race([fetchAllFromFirebase(), timeout]);
+    if (Object.keys(fresh).length > 0) {
+      cachedBootstrap = fresh;
+      cachedAt = now;
+      return fresh;
+    }
+    return cachedBootstrap || {};
   } catch (err) {
     console.warn("Sunucu Firestore önbellek yüklemesi atlandı:", err);
-    return {};
+    return cachedBootstrap || {};
   }
 }

@@ -56,7 +56,7 @@ export default function BaskanlikDivaniPage() {
                   className="relative aspect-[4/4.3] w-full overflow-hidden rounded-3xl bg-[#07182E] border-2 border-gold/70 ring-4 ring-gold/20 shadow-2xl shadow-black/50 block"
                 >
                   <Image
-                    src={president.photo || "/images/ahmet-ozvatan.jpg"}
+                    src={president.photo || "/api/media/1795686585788-1ahmetozvatan.webp"}
                     alt={president.name}
                     fill
                     sizes="(max-width: 640px) 100vw, 460px"

@@ -17,6 +17,10 @@ const BUNDLED_MEDIA = new Set([
   "1795685376996-pozgur.webp",
   "1795685659758-10salih.webp",
   "1795685692530-11nurullah.webp",
+  "1795787577155-slider.jpg",
+  "1795787421178-mobil-slider.jpg",
+  "1795812347181-mbg_mobil2.jpg",
+  "1795811979093-mgb.jpg",
 ]);
 
 export async function GET(
