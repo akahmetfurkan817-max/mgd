@@ -194,7 +194,13 @@ const combineProvinces = overlay<Province>((p) => p.plate);
 // Yönetim kurulu: Veritabanında kayıt varsa doğrudan veritabanındakileri kullan (ekleme/çıkarma tam yansısın)
 const combineLeaders = (remote: Leader[], seed: Leader[]): Leader[] => {
   if (!remote || remote.length === 0) return seed;
-  return remote;
+  return remote.map((r) => {
+    if (r.deputies !== undefined) return r;
+    const match = seed.find(
+      (s) => s.id === r.id || s.name.trim().toLocaleLowerCase("tr-TR") === r.name.trim().toLocaleLowerCase("tr-TR"),
+    );
+    return match?.deputies ? { ...r, deputies: match.deputies } : r;
+  });
 };
 
 const EMPTY_APPLICATIONS: VolunteerApplication[] = [];

@@ -1,4 +1,4 @@
-import type { ApplicationStatus, ArchiveItem, DistrictChair, IbanInfo, Leader, NewsItem, President, Province, Publication, SocialPost, VideoItem, VolunteerApplication } from "@/types";
+import type { ApplicationStatus, ArchiveItem, DistrictChair, IbanInfo, Leader, LeaderDeputy, NewsItem, President, Province, Publication, SocialPost, VideoItem, VolunteerApplication } from "@/types";
 import type { OncuSahsiyet, SahsiyetBook, SahsiyetPhoto, SahsiyetVideo } from "@/data/oncu-sahsiyetler";
 
 type Obj = Record<string, unknown>;
@@ -92,12 +92,23 @@ export function parseLeader(v: unknown): Leader | null {
   const base = parsePersonBase(v);
   const rawGroup = v.group === "divan" ? "divan" : (v.group === "birim" || v.group === "komisyon" ? "birim" : "yardimci");
   if (!base.id || !base.name) return null;
+  const deputies: LeaderDeputy[] = Array.isArray(v.deputies)
+    ? v.deputies
+        .filter(isObj)
+        .map((d, idx) => ({
+          id: str(d.id, 100) || `dep-${base.id}-${idx}`,
+          name: str(d.name, 200),
+          role: str(d.role, 200),
+        }))
+        .filter((d) => Boolean(d.name))
+    : [];
   return {
     ...base,
     group: rawGroup,
     email: str(v.email, 150),
     xUrl: str(v.xUrl, 300),
     instagramUrl: str(v.instagramUrl, 300),
+    deputies,
   };
 }
 

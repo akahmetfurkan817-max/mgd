@@ -52,11 +52,18 @@ export interface Person {
   bio: string;
 }
 
+export interface LeaderDeputy {
+  id: string;
+  name: string;
+  role: string;
+}
+
 export interface Leader extends Person {
   group?: "divan" | "yardimci" | "birim";
   email?: string;
   xUrl?: string;
   instagramUrl?: string;
+  deputies?: LeaderDeputy[];
 }
 
 export interface President extends Person {

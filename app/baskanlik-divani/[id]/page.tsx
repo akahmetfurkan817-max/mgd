@@ -1,20 +1,37 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Mail, Quote, User } from "lucide-react";
+import { ArrowLeft, Mail, Quote, User, Users, X } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import { useLeaders, usePresident } from "@/hooks/useSiteData";
 import { slugify } from "@/lib/slug";
+import type { LeaderDeputy } from "@/types";
 
 export default function BaskanlikDivaniUyeDetayPage() {
   const params = useParams();
   const slugParam = decodeURIComponent(String(params?.id || ""));
   const { data: leaders } = useLeaders();
   const { data: president } = usePresident();
+  const [deputiesOpen, setDeputiesOpen] = useState(false);
+
+  useEffect(() => {
+    if (!deputiesOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDeputiesOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [deputiesOpen]);
 
   const isPresident =
     president &&
@@ -33,6 +50,7 @@ export default function BaskanlikDivaniUyeDetayPage() {
         xUrl: president.xUrl || "https://x.com/milligenclikmgd",
         instagramUrl: president.instagramUrl || "https://www.instagram.com/milligenclikmgd/",
         isPresident: true,
+        deputies: [] as LeaderDeputy[],
       }
     : (() => {
         const found =
@@ -48,6 +66,7 @@ export default function BaskanlikDivaniUyeDetayPage() {
           xUrl: found.xUrl || "https://x.com/milligenclikmgd",
           instagramUrl: found.instagramUrl || "https://www.instagram.com/milligenclikmgd/",
           isPresident: false,
+          deputies: Array.isArray(found.deputies) ? found.deputies : [],
         };
       })();
 
@@ -148,8 +167,19 @@ export default function BaskanlikDivaniUyeDetayPage() {
                   </div>
                 </div>
 
-                {/* Sağ Altta Geri Dön Butonu */}
-                <div className="mt-10 flex justify-end">
+                {/* Sağ Altta Başkan Yardımcıları & Geri Dön Butonları */}
+                <div className="mt-10 flex flex-col items-end gap-3">
+                  {!person.isPresident && (
+                    <button
+                      type="button"
+                      onClick={() => setDeputiesOpen(true)}
+                      className="inline-flex items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 hover:border-white/35 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-lg backdrop-blur-sm transition"
+                    >
+                      <Users size={16} className="text-blue-200" />
+                      <span>Başkan Yardımcıları</span>
+                    </button>
+                  )}
+
                   <Link
                     href="/baskanlik-divani"
                     className="inline-flex items-center gap-2 rounded-xl bg-secondary hover:bg-blue-500 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition"
@@ -163,6 +193,95 @@ export default function BaskanlikDivaniUyeDetayPage() {
           </ScrollReveal>
         </div>
       </main>
+
+      {/* Başkan Yardımcıları Modalı */}
+      {deputiesOpen && !person.isPresident && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#040E1F]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setDeputiesOpen(false)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${person.title} Başkan Yardımcıları`}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-gradient-to-br from-[#103468] via-[#0B264E] to-[#071A36] text-white shadow-2xl sm:rounded-3xl"
+          >
+            {/* Modal Üst Başlık */}
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5 sm:px-7">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-blue-300">
+                  <Users size={13} />
+                  {person.title}
+                </span>
+                <h2 className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-white">
+                  Başkan Yardımcıları
+                </h2>
+                <p className="mt-0.5 text-xs sm:text-sm text-blue-200/80">
+                  {person.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeputiesOpen(false)}
+                aria-label="Kapat"
+                className="rounded-xl border border-white/10 bg-white/5 p-2 text-blue-100 hover:bg-white/15 hover:text-white transition"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Liste İçeriği — Sadece İsim Soyisim ve Görev */}
+            <div className="overflow-y-auto px-6 py-5 sm:px-7">
+              {person.deputies.length > 0 ? (
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
+                  <div className="hidden sm:grid sm:grid-cols-12 border-b border-white/10 bg-white/[0.06] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-blue-200/80">
+                    <div className="col-span-6">Ad Soyad</div>
+                    <div className="col-span-6">Görev</div>
+                  </div>
+                  <ul className="divide-y divide-white/10">
+                    {person.deputies.map((dep, idx) => (
+                      <li
+                        key={dep.id || idx}
+                        className="grid grid-cols-1 sm:grid-cols-12 items-center gap-1 sm:gap-4 px-5 py-3.5 transition hover:bg-white/[0.06]"
+                      >
+                        <div className="sm:col-span-6 font-semibold text-sm sm:text-[15px] text-white">
+                          {dep.name}
+                        </div>
+                        <div className="sm:col-span-6 text-xs sm:text-sm font-medium text-blue-200/90">
+                          {dep.role || "Başkan Yardımcısı"}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-6 py-10 text-center">
+                  <Users size={32} className="mx-auto text-blue-300/40" />
+                  <p className="mt-3 text-sm font-medium text-blue-100/80">
+                    Bu başkanlık için henüz başkan yardımcısı listesi eklenmemiştir.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Alt Kapatma Bandı */}
+            <div className="flex items-center justify-between border-t border-white/10 bg-black/15 px-6 py-3.5 sm:px-7">
+              <span className="text-xs text-blue-200/70">
+                Toplam {person.deputies.length} kişi
+              </span>
+              <button
+                type="button"
+                onClick={() => setDeputiesOpen(false)}
+                className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold text-white transition"
+              >
+                Kapat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

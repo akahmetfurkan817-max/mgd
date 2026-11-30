@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Save, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Save, Trash2, UserPlus, Users } from "lucide-react";
 import { Card, Field, IDLE, PageHeader, SaveStatus, type SaveState } from "@/components/admin/ui";
 import ImagePickerField from "@/components/admin/ImagePickerField";
 import Modal from "@/components/ui/Modal";
 import Avatar from "@/components/ui/Avatar";
 import { useLeaders, usePresident } from "@/hooks/useSiteData";
 import { deleteItem, saveSection } from "@/lib/adminApi";
-import type { Leader, President } from "@/types";
+import type { Leader, LeaderDeputy, President } from "@/types";
 
 const emptyLeader = (): Leader => ({
   id: "",
@@ -32,6 +32,86 @@ function BoardManager({
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newLeader, setNewLeader] = useState<Leader>(emptyLeader());
+
+  const [deputiesLeaderId, setDeputiesLeaderId] = useState<string | null>(null);
+  const [newDeputyName, setNewDeputyName] = useState("");
+  const [newDeputyRole, setNewDeputyRole] = useState("");
+  const [deputySaveState, setDeputySaveState] = useState<SaveState>(IDLE);
+
+  const activeDeputiesLeader = deputiesLeaderId
+    ? leaders.find((l) => l.id === deputiesLeaderId) || null
+    : null;
+
+  const openDeputiesModal = (leaderId: string) => {
+    setDeputiesLeaderId(leaderId);
+    setNewDeputyName("");
+    setNewDeputyRole("");
+    setDeputySaveState(IDLE);
+  };
+
+  const updateLeaderDeputies = (leaderId: string, deputies: LeaderDeputy[]) => {
+    setState(IDLE);
+    setDeputySaveState(IDLE);
+    setLeaders((prev) => prev.map((l) => (l.id === leaderId ? { ...l, deputies } : l)));
+  };
+
+  const handleAddDeputy = () => {
+    if (!activeDeputiesLeader) return;
+    const name = newDeputyName.trim();
+    const role = newDeputyRole.trim();
+    if (!name) return;
+    const current = Array.isArray(activeDeputiesLeader.deputies) ? activeDeputiesLeader.deputies : [];
+    const next: LeaderDeputy[] = [
+      ...current,
+      { id: `dep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name, role },
+    ];
+    updateLeaderDeputies(activeDeputiesLeader.id, next);
+    setNewDeputyName("");
+    setNewDeputyRole("");
+  };
+
+  const handleUpdateDeputy = (depId: string, field: "name" | "role", value: string) => {
+    if (!activeDeputiesLeader) return;
+    const current = Array.isArray(activeDeputiesLeader.deputies) ? activeDeputiesLeader.deputies : [];
+    const next = current.map((d) => (d.id === depId ? { ...d, [field]: value } : d));
+    updateLeaderDeputies(activeDeputiesLeader.id, next);
+  };
+
+  const handleDeleteDeputy = (depId: string) => {
+    if (!activeDeputiesLeader) return;
+    const current = Array.isArray(activeDeputiesLeader.deputies) ? activeDeputiesLeader.deputies : [];
+    updateLeaderDeputies(
+      activeDeputiesLeader.id,
+      current.filter((d) => d.id !== depId),
+    );
+  };
+
+  const handleMoveDeputy = (index: number, direction: -1 | 1) => {
+    if (!activeDeputiesLeader) return;
+    const current = Array.isArray(activeDeputiesLeader.deputies) ? [...activeDeputiesLeader.deputies] : [];
+    const target = index + direction;
+    if (target < 0 || target >= current.length) return;
+    [current[index], current[target]] = [current[target], current[index]];
+    updateLeaderDeputies(activeDeputiesLeader.id, current);
+  };
+
+  const handleSaveDeputies = async () => {
+    if (!activeDeputiesLeader) return;
+    setDeputySaveState({ status: "saving" });
+    const cleanedDeputies = (activeDeputiesLeader.deputies || [])
+      .map((d) => ({ ...d, name: d.name.trim(), role: d.role.trim() }))
+      .filter((d) => Boolean(d.name));
+    const updatedLeader: Leader = { ...activeDeputiesLeader, deputies: cleanedDeputies };
+    setLeaders((prev) => prev.map((l) => (l.id === updatedLeader.id ? updatedLeader : l)));
+
+    const res = await saveSection("board", { leader: updatedLeader });
+    if (res.ok) {
+      setDeputySaveState({ status: "saved" });
+      setTimeout(() => setDeputySaveState(IDLE), 2500);
+    } else {
+      setDeputySaveState({ status: "error", message: res.error || "Kaydedilirken hata oluştu." });
+    }
+  };
 
   const patch = (id: string, p: Partial<Leader>) => {
     setState(IDLE);
@@ -235,6 +315,21 @@ function BoardManager({
                 value={l.bio}
                 onChange={(v) => patch(l.id, { bio: v })}
               />
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-500">
+                  Başkan Yardımcıları:{" "}
+                  <strong className="text-primary-dark">{l.deputies?.length || 0} kişi</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openDeputiesModal(l.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-bold text-primary-dark hover:bg-primary hover:text-white transition"
+                >
+                  <Users size={14} />
+                  <span>Yardımcıları Yönet</span>
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -286,6 +381,160 @@ function BoardManager({
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* BAŞKAN YARDIMCILARI YÖNETİM MODALI */}
+      <Modal
+        open={Boolean(activeDeputiesLeader)}
+        onClose={() => setDeputiesLeaderId(null)}
+        title={
+          activeDeputiesLeader
+            ? `${activeDeputiesLeader.name} — Başkan Yardımcıları`
+            : "Başkan Yardımcıları"
+        }
+      >
+        {activeDeputiesLeader && (
+          <div className="space-y-4 pt-1">
+            <p className="text-xs text-slate-500">
+              <strong className="text-primary-dark">{activeDeputiesLeader.title}</strong> kartındaki
+              &ldquo;Başkan Yardımcıları&rdquo; butonuna basıldığında görünecek isim, soyisim ve görevleri buradan hızlıca ekleyip güncelleyebilirsiniz.
+            </p>
+
+            <SaveStatus state={deputySaveState} />
+
+            {/* Hızlı Ekleme Formu */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Yeni Başkan Yardımcısı Ekle
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Ad Soyad"
+                  value={newDeputyName}
+                  onChange={(e) => setNewDeputyName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddDeputy();
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-ink outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  placeholder="Görevi (örn. İl Müfettişi)"
+                  value={newDeputyRole}
+                  onChange={(e) => setNewDeputyRole(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddDeputy();
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-ink outline-none focus:border-primary"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleAddDeputy}
+                  disabled={!newDeputyName.trim()}
+                  className="btn-primary text-xs px-3.5 py-1.5 disabled:opacity-50"
+                >
+                  <Plus size={14} /> Listeye Ekle
+                </button>
+              </div>
+            </div>
+
+            {/* Mevcut Yardımcılar Listesi */}
+            <div className="space-y-2 max-h-[42vh] overflow-y-auto pr-1">
+              {(activeDeputiesLeader.deputies || []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
+                  Henüz başkan yardımcısı eklenmemiş.
+                </div>
+              ) : (
+                (activeDeputiesLeader.deputies || []).map((dep, idx) => (
+                  <div
+                    key={dep.id}
+                    className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2"
+                  >
+                    <div className="flex flex-col">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDeputy(idx, -1)}
+                        disabled={idx === 0}
+                        title="Yukarı Taşı"
+                        className="p-0.5 text-slate-400 hover:text-primary disabled:opacity-25"
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDeputy(idx, 1)}
+                        disabled={idx === (activeDeputiesLeader.deputies || []).length - 1}
+                        title="Aşağı Taşı"
+                        className="p-0.5 text-slate-400 hover:text-primary disabled:opacity-25"
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                    </div>
+
+                    <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={dep.name}
+                        onChange={(e) => handleUpdateDeputy(dep.id, "name", e.target.value)}
+                        placeholder="Ad Soyad"
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-ink outline-none focus:border-primary"
+                      />
+                      <input
+                        type="text"
+                        value={dep.role}
+                        onChange={(e) => handleUpdateDeputy(dep.id, "role", e.target.value)}
+                        placeholder="Görev"
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDeputy(dep.id)}
+                      title="Sil"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              <span className="text-xs text-slate-500">
+                Toplam <strong>{activeDeputiesLeader.deputies?.length || 0}</strong> yardımcı
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeputiesLeaderId(null)}
+                  className="btn-outline text-xs"
+                >
+                  Kapat
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveDeputies}
+                  disabled={deputySaveState.status === "saving"}
+                  className="btn-primary text-xs"
+                >
+                  <Save size={14} />
+                  {deputySaveState.status === "saving" ? "Kaydediliyor..." : "Kaydet ve Yayınla"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
