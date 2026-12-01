@@ -21,9 +21,35 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.milligenclik.org.tr"),
   title: "Milli Gençlik Derneği (MGD) — Resmî Web Portalı",
   description:
     "Milli Gençlik Derneği (MGD) resmî web portalı. Şuurlu Gençlik, Güçlü Türkiye. 81 ilde ahlak, ilim ve sorumlulukla yarınları inşa ediyoruz.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "tr_TR",
+    url: "https://www.milligenclik.org.tr",
+    siteName: "Milli Gençlik Derneği (MGD)",
+    title: "Milli Gençlik Derneği (MGD) — Resmî Web Portalı",
+    description:
+      "Milli Gençlik Derneği (MGD) resmî web portalı. Şuurlu Gençlik, Güçlü Türkiye. 81 ilde ahlak, ilim ve sorumlulukla yarınları inşa ediyoruz.",
+  },
+};
+
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Milli Gençlik Derneği",
+  alternateName: "MGD",
+  url: "https://www.milligenclik.org.tr",
+  logo: "https://www.milligenclik.org.tr/icon.jpg",
+  sameAs: [
+    "https://www.instagram.com/milligenclikmgd/",
+    "https://x.com/milligenclikmgd",
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +59,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body
         className={`${plusJakarta.variable} ${montserrat.variable} font-sans antialiased bg-white text-ink selection:bg-primary selection:text-white`}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
         <AppProviders initialCache={initialCache}>{children}</AppProviders>
       </body>
     </html>
