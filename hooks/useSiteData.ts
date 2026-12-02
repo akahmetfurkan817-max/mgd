@@ -189,7 +189,30 @@ function overlay<T>(key: (x: T) => string | number) {
   };
 }
 
-const combineProvinces = overlay<Province>((p) => p.plate);
+const normalizeMgdEmail = (email?: string): string => {
+  const raw = (email || "").trim();
+  if (!raw) return "";
+  const atIdx = raw.indexOf("@");
+  if (atIdx === -1) return raw;
+  const local = raw
+    .slice(0, atIdx)
+    .toLocaleLowerCase("tr")
+    .replace(/ç/g, "c")
+    .replace(/ğ/g, "g")
+    .replace(/ı/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ş/g, "s")
+    .replace(/ü/g, "u");
+  const domain = raw.slice(atIdx + 1).toLowerCase();
+  const normalizedDomain = domain === "mgd.org.tr" ? "milligenclik.org.tr" : domain;
+  return `${local}@${normalizedDomain}`;
+};
+
+const combineProvinces = (remote: Province[], seed: Province[]): Province[] =>
+  overlay<Province>((p) => p.plate)(remote, seed).map((p) => ({
+    ...p,
+    email: normalizeMgdEmail(p.email),
+  }));
 
 // Yönetim kurulu: Veritabanında kayıt varsa doğrudan veritabanındakileri kullan (ekleme/çıkarma tam yansısın)
 const combineLeaders = (remote: Leader[], seed: Leader[]): Leader[] => {

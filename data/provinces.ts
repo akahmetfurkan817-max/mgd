@@ -58,6 +58,17 @@ const OVERRIDES: Partial<Record<number, Partial<Province>>> = {
   80: { chairName: "Mahmut SEVEN", phone: "0532 336 71 85" },
 };
 
+const toAsciiSlug = (s: string): string =>
+  s
+    .toLocaleLowerCase("tr")
+    .replace(/ç/g, "c")
+    .replace(/ğ/g, "g")
+    .replace(/ı/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ş/g, "s")
+    .replace(/ü/g, "u")
+    .replace(/[^a-z0-9]/g, "");
+
 export const PROVINCES: Province[] = MAP_PROVINCES.map(({ plate, name }) => ({
   plate,
   name,
@@ -65,6 +76,6 @@ export const PROVINCES: Province[] = MAP_PROVINCES.map(({ plate, name }) => ({
   chairPhoto: "",
   address: `Örnek Mah. Örnek Cad. No:1 Merkez / ${name}`,
   phone: "+90 (000) 000 00 00",
-  email: `${name.toLocaleLowerCase("tr").replace(/[^a-zçğıöşü]/g, "")}@mgd.org.tr`,
+  email: `${toAsciiSlug(name)}@milligenclik.org.tr`,
   ...OVERRIDES[plate],
 }));

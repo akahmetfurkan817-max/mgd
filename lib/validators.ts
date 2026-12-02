@@ -72,7 +72,22 @@ export function parseProvince(v: unknown): Province | null {
     chairPhoto: str(v.chairPhoto, 500),
     address: str(v.address, 500),
     phone: str(v.phone, 50),
-    email: str(v.email, 200),
+    email: (() => {
+      const raw = str(v.email, 200);
+      const atIdx = raw.indexOf("@");
+      if (atIdx === -1) return raw;
+      const local = raw
+        .slice(0, atIdx)
+        .toLocaleLowerCase("tr")
+        .replace(/ç/g, "c")
+        .replace(/ğ/g, "g")
+        .replace(/ı/g, "i")
+        .replace(/ö/g, "o")
+        .replace(/ş/g, "s")
+        .replace(/ü/g, "u");
+      const domain = raw.slice(atIdx + 1).toLowerCase();
+      return `${local}@${domain === "mgd.org.tr" ? "milligenclik.org.tr" : domain}`;
+    })(),
     ...(districts ? { districts } : {}),
   };
 }
